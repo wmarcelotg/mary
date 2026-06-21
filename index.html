@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>El Universo de Mary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Italiana&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+    :root{
+        --bg-deep: #050310;
+        --bg-violet: #150a2a;
+        --gold: #ffcf94;
+        --rose: #ff8fb3;
+        --lilac: #c2a3ff;
+        --ink: #f3ecff;
+        --vh: 100vh;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+        width:100%; height:100%; overflow:hidden;
+        background: #030208;
+        font-family: 'Quicksand', sans-serif;
+        cursor: default;
+        position: fixed;
+        touch-action: none;
+        overscroll-behavior: none;
+    }
+
+    canvas { position:absolute; top:0; left:0; width:100%; height:100%; z-index:1; display:block; touch-action: none; }
+    #ui-container { position:absolute; top:0; left:0; width:100%; height:100%; z-index:3; pointer-events:none; overflow:hidden; touch-action:none; }
+
+    /* ================= PANTALLA DE ENTRADA ================= */
+    #entry-screen{
+        position:absolute; inset:0; z-index:20;
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        overflow:hidden;
+        transition: opacity 1s ease;
+    }
+    #entry-screen.fading{ opacity:0; pointer-events:none; }
+    #entryCanvas{ position:absolute; inset:0; z-index:0; }
+    #entry-content{
+        position:relative; z-index:2;
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        padding: 0 6vw; text-align:center;
+        width:100%;
+    }
+    #entry-screen .eyebrow{
+        font-family:'Quicksand', sans-serif; letter-spacing:4px; font-size:clamp(0.6rem,2.6vw,0.75rem);
+        color: var(--lilac); text-transform:uppercase; opacity:0.85; margin-bottom:16px;
+        animation: fadeIn 1.6s ease both;
+    }
+    #entry-screen h1{
+        font-family:'Italiana', serif; font-size: clamp(2.1rem, 9.5vw, 4.8rem);
+        color:#fff; letter-spacing:1px; line-height:1.1;
+        background: linear-gradient(120deg, var(--gold), var(--rose) 45%, var(--lilac) 90%);
+        -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+        animation: fadeIn 1.8s ease 0.2s both, shimmer 6s linear 2s infinite;
+        background-size: 200% auto;
+        text-shadow: 0 0 70px rgba(255,143,179,0.3);
+    }
+    #entry-screen p.sub{
+        font-family:'Cormorant Garamond', serif; font-style:italic; font-size:clamp(0.95rem,3.2vw,1.2rem);
+        color:#d8caf2; margin-top:16px; max-width:30ch; text-align:center;
+        animation: fadeIn 2s ease 0.5s both;
+    }
+    #enter-btn{
+        margin-top:42px; pointer-events:auto; cursor:pointer;
+        font-family:'Quicksand', sans-serif; font-weight:700; letter-spacing:3px; font-size:clamp(0.7rem,2.4vw,0.8rem);
+        text-transform:uppercase; color: var(--bg-deep);
+        background: linear-gradient(120deg, var(--gold), var(--rose));
+        border:none; padding:16px 40px; border-radius:40px;
+        box-shadow: 0 0 35px rgba(255,150,170,0.5);
+        animation: fadeIn 2.2s ease 0.9s both, pulseBtn 2.6s ease-in-out 2.2s infinite;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+    #enter-btn:active{ transform: scale(0.96); }
+    #enter-btn:hover{ transform: scale(1.06); box-shadow: 0 0 50px rgba(255,150,170,0.75); }
+    #audio-hint{
+        margin-top:18px; font-family:'Quicksand'; font-size:0.68rem; letter-spacing:1px;
+        color: rgba(255,255,255,0.35); animation: fadeIn 2.4s ease 1.2s both;
+    }
+    @keyframes fadeIn{ from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:translateY(0);} }
+    @keyframes shimmer{ 0%{background-position:0% 50%;} 100%{background-position:200% 50%;} }
+    @keyframes pulseBtn{ 0%,100%{ box-shadow:0 0 30px rgba(255,150,170,0.4);} 50%{ box-shadow:0 0 55px rgba(255,150,170,0.8);} }
+
+    /* ================= SECUENCIA DE VIAJE (warp) ================= */
+    #warp-screen{
+        position:absolute; inset:0; z-index:18;
+        background:#000;
+        opacity:0; pointer-events:none;
+        transition: opacity 0.6s ease;
+    }
+    #warp-screen.active{ opacity:1; }
+    #warpCanvas{ position:absolute; inset:0; }
+    #warp-label{
+        position:absolute; bottom:8%; left:0; right:0; text-align:center;
+        font-family:'Cormorant Garamond', serif; font-style:italic; font-size:clamp(1rem,3.4vw,1.3rem);
+        color:#ffe9d6; opacity:0; letter-spacing:1px;
+        text-shadow: 0 0 18px rgba(255,200,150,0.7);
+        transition: opacity 0.8s ease;
+    }
+    #warp-label.show{ opacity:0.9; }
+
+    /* ================= RELOJ DE AMOR ================= */
+    #love-clock{
+        position:absolute; top: max(18px, env(safe-area-inset-top)); left:50%; transform: translateX(-50%);
+        text-align:center; pointer-events:none; z-index:5;
+        opacity:0; transition: opacity 1.4s ease 0.3s;
+        width:90%;
+    }
+    #love-clock.show{ opacity:1; }
+    #love-clock .label{
+        font-family:'Quicksand'; font-size:0.6rem; letter-spacing:3px; text-transform:uppercase;
+        color: var(--lilac); opacity:0.9;
+    }
+    #love-clock .value{
+        font-family:'Cormorant Garamond', serif; font-style:italic; font-size:clamp(0.8rem,2.6vw,1rem);
+        color:#fff0e0; margin-top:3px; text-shadow:0 0 12px rgba(255,200,150,0.55);
+        white-space:nowrap;
+    }
+
+    /* ================= CONTROL DE SONIDO ================= */
+    #sound-toggle{
+        position:absolute; top: max(18px, env(safe-area-inset-top)); right:18px; z-index:6;
+        pointer-events:auto; cursor:pointer; width:38px; height:38px;
+        border-radius:50%; border:1px solid rgba(255,255,255,0.2);
+        background: rgba(20,10,35,0.5); backdrop-filter: blur(8px);
+        display:flex; align-items:center; justify-content:center;
+        opacity:0; transition: opacity 1s ease 0.4s, background 0.3s;
+    }
+    #sound-toggle.show{ opacity:1; }
+    #sound-toggle svg{ width:18px; height:18px; fill:#ffe2d6; }
+
+    /* ================= FRASES ORBITANTES ================= */
+    .orbit-phrase {
+        position:absolute; pointer-events:auto;
+        font-family:'Cormorant Garamond', serif; font-weight:600; font-style:italic;
+        font-size:clamp(0.68rem, 2.1vw, 0.92rem); letter-spacing:0.4px; white-space:nowrap; cursor:pointer; user-select:none;
+        padding:6px 14px; border-radius:30px;
+        background: rgba(18, 8, 32, 0.5);
+        border:1px solid rgba(255,255,255,0.1);
+        backdrop-filter: blur(5px);
+        transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+        will-change: transform, opacity;
+        touch-action: none;
+    }
+    .orbit-phrase:hover, .orbit-phrase:active {
+        background: rgba(255, 200, 220, 0.2);
+        border-color: rgba(255,255,255,0.5);
+        box-shadow: 0 0 26px rgba(255,180,200,0.55);
+    }
+
+    /* ================= MENSAJE EMERGENTE ================= */
+    #pop-message {
+        position:absolute; bottom: max(30px, env(safe-area-inset-bottom)); left:50%;
+        transform: translateX(-50%) translateY(50px) scale(0.96);
+        background: linear-gradient(165deg, rgba(24,12,40,0.96), rgba(8,4,16,0.97));
+        border:1px solid rgba(255,200,220,0.25);
+        color:#fff; padding:20px 22px; border-radius:20px;
+        text-align:center; max-width:88%; width:420px; z-index:7;
+        opacity:0; pointer-events:none;
+        transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        backdrop-filter: blur(18px);
+        box-shadow: 0 20px 50px rgba(0,0,0,0.85);
+    }
+    #pop-message.active { opacity:1; transform: translateX(-50%) translateY(0) scale(1); pointer-events:auto; }
+    #pop-message h3 {
+        font-family:'Quicksand'; font-weight:600; font-size:0.65rem; letter-spacing:3.5px;
+        margin-bottom:10px; text-transform:uppercase;
+    }
+    #pop-text {
+        font-family:'Cormorant Garamond', serif; font-size:clamp(1rem,3.2vw,1.18rem); font-style:italic;
+        color:#f2e8ff; line-height:1.55;
+    }
+    #pop-message .heart-divider{
+        width:46px; height:1px; margin:14px auto 0;
+        background: linear-gradient(90deg, transparent, currentColor, transparent);
+        opacity:0.7;
+    }
+
+    /* ================= FIRMA ================= */
+    #signature{
+        position:absolute; bottom: max(12px, env(safe-area-inset-bottom)); right:16px; z-index:5;
+        font-family:'Italiana', serif; font-size:0.65rem; letter-spacing:1.2px;
+        color: rgba(255,255,255,0.32); pointer-events:none;
+        max-width:60%; text-align:right;
+    }
+
+    #hint-drag{
+        position:absolute; bottom: max(12px, env(safe-area-inset-bottom)); left:16px; z-index:5;
+        font-family:'Quicksand'; font-size:0.62rem; letter-spacing:0.5px;
+        color: rgba(255,255,255,0.28); pointer-events:none;
+        opacity:0; transition: opacity 1s ease 2s;
+    }
+    #hint-drag.show{ opacity:1; }
+
+    @media (max-width: 600px){
+        #pop-message{ width:90%; padding:18px 16px; bottom: max(22px, env(safe-area-inset-bottom)); }
+        #signature{ font-size:0.58rem; }
+    }
+    @media (max-height: 480px) and (orientation: landscape){
+        #entry-screen h1{ font-size: clamp(1.6rem, 6vw, 2.6rem); }
+        #entry-screen p.sub{ display:none; }
+        #enter-btn{ margin-top:22px; padding:12px 30px; }
+    }
+</style>
+</head>
+<body>
+
+<canvas id="galaxyCanvas"></canvas>
+<div id="ui-container"></div>
+
+<div id="love-clock">
+    <div class="label">Te amo desde hace</div>
+    <div class="value" id="clock-value">cargando...</div>
+</div>
+
+<div id="sound-toggle" aria-label="silenciar musica">
+    <svg id="icon-sound-on" viewBox="0 0 24 24"><path d="M3 10v4h4l5 5V5L7 10H3zm13.5 2c0-1.77-1-3.29-2.5-4.03v8.05c1.5-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+</div>
+
+<div id="pop-message">
+    <h3 id="pop-title">MENSAJE ESTELAR</h3>
+    <p id="pop-text">...</p>
+    <div class="heart-divider"></div>
+</div>
+
+<div id="signature">para Mary, con todo mi universo</div>
+<div id="hint-drag">desliza para girar la galaxia ✦</div>
+
+<div id="warp-screen">
+    <canvas id="warpCanvas"></canvas>
+    <div id="warp-label">viajando hacia el centro de tu universo...</div>
+</div>
+
+<div id="entry-screen">
+    <canvas id="entryCanvas"></canvas>
+    <div id="entry-content">
+        <div class="eyebrow">Una constelación hecha solo para ti</div>
+        <h1>El Universo<br>de Mary</h1>
+        <p class="sub">Toca una estrella, gira la galaxia, y descubre por qué giras en el centro de todo.</p>
+        <button id="enter-btn">Entrar a mi universo</button>
+        <div id="audio-hint">🎵 se reproducirá música al entrar</div>
+    </div>
+</div>
+
+<audio id="bg-audio" loop preload="auto">
+    <source src="te_amo.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+/* ============================================================
+   AUDIO
+   Coloca tu archivo "te_amo.mp3" en la MISMA carpeta que este
+   archivo HTML (no puede leerse desde tu disco D:\ directamente
+   por seguridad del navegador). Al hacer clic en "Entrar a mi
+   universo" la música arranca automáticamente.
+   ============================================================ */
+const bgAudio = document.getElementById('bg-audio');
+bgAudio.volume = 0.55;
+const soundToggle = document.getElementById('sound-toggle');
+let audioMuted = false;
+
+soundToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audioMuted = !audioMuted;
+    bgAudio.muted = audioMuted;
+    soundToggle.style.opacity = audioMuted ? '0.45' : '1';
+});
+
+/* ============================================================
+   ELEMENTOS GENERALES
+   ============================================================ */
+const canvas = document.getElementById('galaxyCanvas');
+const ctx = canvas.getContext('2d');
+const uiContainer = document.getElementById('ui-container');
+const popMessage = document.getElementById('pop-message');
+const popTitle = document.getElementById('pop-title');
+const popText = document.getElementById('pop-text');
+const entryScreen = document.getElementById('entry-screen');
+const enterBtn = document.getElementById('enter-btn');
+const loveClock = document.getElementById('love-clock');
+const clockValue = document.getElementById('clock-value');
+const warpScreen = document.getElementById('warp-screen');
+const warpCanvas = document.getElementById('warpCanvas');
+const warpCtx = warpCanvas.getContext('2d');
+const warpLabel = document.getElementById('warp-label');
+const hintDrag = document.getElementById('hint-drag');
+
+const isMobile = window.innerWidth < 720 || /Mobi|Android/i.test(navigator.userAgent);
+
+let width, height, dpr;
+function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 2 : 2.2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    [canvas, warpCanvas, document.getElementById('entryCanvas')].forEach(c => {
+        if (!c) return;
+        c.width = width * dpr;
+        c.height = height * dpr;
+        c.style.width = width + 'px';
+        c.style.height = height + 'px';
+        c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    });
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ============================================================
+   FONDO ANIMADO DE LA PANTALLA DE ENTRADA
+   campo estelar profundo con varias capas de parallax,
+   nebulosa respirando, polvo cósmico a la deriva y
+   destellos ocasionales — sensación de "antesala" viva
+   ============================================================ */
+const entryCanvas = document.getElementById('entryCanvas');
+const entryCtx = entryCanvas.getContext('2d');
+
+// tres capas de profundidad: lejana, media, cercana
+const entryLayers = [];
+const layerDefs = [
+    { count: isMobile ? 70 : 130, speed: 0.08, size: [0.3,0.9], alpha: [0.2,0.5] },
+    { count: isMobile ? 55 : 100, speed: 0.16, size: [0.5,1.3], alpha: [0.35,0.7] },
+    { count: isMobile ? 35 : 70,  speed: 0.30, size: [0.8,1.9], alpha: [0.5,0.95] }
+];
+layerDefs.forEach(def => {
+    const stars = [];
+    for (let i=0;i<def.count;i++){
+        stars.push({
+            x: Math.random()*width, y: Math.random()*height,
+            size: def.size[0] + Math.random()*(def.size[1]-def.size[0]),
+            speed: def.speed,
+            alphaBase: def.alpha[0] + Math.random()*(def.alpha[1]-def.alpha[0]),
+            hue: 22 + Math.random()*95,
+            phase: Math.random()*Math.PI*2,
+            twinkleSpeed: Math.random()*1.6+0.6
+        });
+    }
+    entryLayers.push(stars);
+});
+
+// pequeños destellos tipo sparkle que aparecen y desaparecen
+let entrySparkles = [];
+function spawnEntrySparkle(){
+    entrySparkles.push({
+        x: Math.random()*width, y: Math.random()*height*0.85,
+        life: 0, maxLife: 70+Math.random()*40,
+        hue: 25+Math.random()*90, size: 2+Math.random()*3
+    });
+}
+
+let entryTime = 0;
+let entryRunning = true;
+let entrySparkleTimer = 0;
+function animateEntry(){
+    if (!entryRunning) return;
+    entryTime += 0.016;
+
+    entryCtx.fillStyle = 'rgba(4,2,10,0.14)';
+    entryCtx.fillRect(0,0,width,height);
+
+    // nebulosa de fondo respirando, con dos núcleos de color que se desplazan suavemente
+    const ngx1 = width*0.38 + Math.sin(entryTime*0.15)*width*0.06;
+    const ngy1 = height*0.38 + Math.cos(entryTime*0.12)*height*0.05;
+    const ng1 = entryCtx.createRadialGradient(ngx1, ngy1, 0, ngx1, ngy1, Math.max(width,height)*0.55);
+    const pulse1 = 0.16 + Math.sin(entryTime*0.5)*0.05;
+    ng1.addColorStop(0, `rgba(180,110,255,${pulse1})`);
+    ng1.addColorStop(0.55, `rgba(255,130,170,${pulse1*0.5})`);
+    ng1.addColorStop(1, 'rgba(0,0,0,0)');
+    entryCtx.fillStyle = ng1;
+    entryCtx.fillRect(0,0,width,height);
+
+    const ngx2 = width*0.65 + Math.cos(entryTime*0.1)*width*0.07;
+    const ngy2 = height*0.5 + Math.sin(entryTime*0.13)*height*0.06;
+    const ng2 = entryCtx.createRadialGradient(ngx2, ngy2, 0, ngx2, ngy2, Math.max(width,height)*0.45);
+    const pulse2 = 0.12 + Math.cos(entryTime*0.4)*0.04;
+    ng2.addColorStop(0, `rgba(255,170,120,${pulse2})`);
+    ng2.addColorStop(1, 'rgba(0,0,0,0)');
+    entryCtx.fillStyle = ng2;
+    entryCtx.fillRect(0,0,width,height);
+
+    // capas de estrellas con parallax (cada capa se mueve a su propia velocidad)
+    entryLayers.forEach((stars, li) => {
+        stars.forEach(s => {
+            s.y += s.speed;
+            if (s.y > height) { s.y = -5; s.x = Math.random()*width; }
+            const tw = 0.55 + Math.sin(entryTime*s.twinkleSpeed + s.phase)*0.45;
+            entryCtx.save();
+            entryCtx.globalCompositeOperation = 'lighter';
+            entryCtx.fillStyle = `hsla(${s.hue},95%,75%,${s.alphaBase*tw})`;
+            entryCtx.beginPath();
+            entryCtx.arc(s.x, s.y, s.size, 0, Math.PI*2);
+            entryCtx.fill();
+            entryCtx.restore();
+        });
+    });
+
+    // destellos breves tipo "guiño" de estrella
+    entrySparkleTimer++;
+    if (entrySparkleTimer > 18) { spawnEntrySparkle(); entrySparkleTimer = 0; }
+    entrySparkles = entrySparkles.filter(sp => sp.life < sp.maxLife);
+    entrySparkles.forEach(sp => {
+        sp.life++;
+        const t = sp.life / sp.maxLife;
+        const alpha = Math.sin(t*Math.PI);
+        entryCtx.save();
+        entryCtx.globalCompositeOperation = 'lighter';
+        entryCtx.translate(sp.x, sp.y);
+        entryCtx.fillStyle = `hsla(${sp.hue},100%,85%,${alpha})`;
+        const s = sp.size;
+        entryCtx.beginPath();
+        entryCtx.moveTo(0,-s); entryCtx.quadraticCurveTo(s*0.2,-s*0.2,s,0);
+        entryCtx.quadraticCurveTo(s*0.2,s*0.2,0,s); entryCtx.quadraticCurveTo(-s*0.2,s*0.2,-s,0);
+        entryCtx.quadraticCurveTo(-s*0.2,-s*0.2,0,-s);
+        entryCtx.fill();
+        entryCtx.restore();
+    });
+
+    requestAnimationFrame(animateEntry);
+}
+animateEntry();
+
+/* ============================================================
+   SECUENCIA DE VIAJE (WARP) — vuelo a través de estrellas y
+   galaxias lejanas hasta llegar al universo final
+   ============================================================ */
+function runWarpSequence(callback){
+    warpScreen.classList.add('active');
+    setTimeout(()=> warpLabel.classList.add('show'), 250);
+
+    const warpStars = [];
+    const count = isMobile ? 240 : 420;
+    const cx = width/2, cy = height/2;
+    for (let i=0;i<count;i++){
+        const angle = Math.random()*Math.PI*2;
+        warpStars.push({
+            angle,
+            radius: Math.random()*40+4,
+            speed: Math.random()*9+5,
+            hue: 25 + Math.random()*95,
+            length: Math.random()*40+20
+        });
+    }
+
+    // galaxias/nebulosas lejanas que cruzan el campo de visión durante el viaje
+    const distantGalaxies = [];
+    const galaxyCount = isMobile ? 4 : 7;
+    for (let i=0;i<galaxyCount;i++){
+        distantGalaxies.push({
+            angle: Math.random()*Math.PI*2,
+            dist: Math.random()*0.3+0.15,
+            radius: Math.random()*50+30,
+            hue: 20 + Math.random()*100,
+            speed: Math.random()*0.4+0.3,
+            spin: 0
+        });
+    }
+
+    let t = 0;
+    const duration = 2200; // ms
+    const start = performance.now();
+
+    function frame(now){
+        t = now - start;
+        warpCtx.fillStyle = 'rgba(0,0,0,0.30)';
+        warpCtx.fillRect(0,0,width,height);
+
+        const speedMultiplier = Math.min(1, t/600) * (1 + t/900);
+        const maxDim = Math.max(width,height);
+
+        // galaxias lejanas (manchas de nebulosa girando, alejándose hacia los lados)
+        distantGalaxies.forEach(g => {
+            g.dist += g.speed * speedMultiplier * 0.012;
+            g.spin += 0.01;
+            const r = g.dist * maxDim;
+            const x = cx + Math.cos(g.angle)*r;
+            const y = cy + Math.sin(g.angle)*r;
+            const size = g.radius * (1 + g.dist*1.4);
+            warpCtx.save();
+            warpCtx.globalCompositeOperation = 'lighter';
+            warpCtx.translate(x,y);
+            warpCtx.rotate(g.spin);
+            const gg = warpCtx.createRadialGradient(0,0,0,0,0,size);
+            gg.addColorStop(0, `hsla(${g.hue},90%,75%,0.5)`);
+            gg.addColorStop(0.6, `hsla(${g.hue},90%,60%,0.18)`);
+            gg.addColorStop(1, 'transparent');
+            warpCtx.fillStyle = gg;
+            warpCtx.beginPath();
+            warpCtx.ellipse(0,0,size,size*0.45,0,0,Math.PI*2);
+            warpCtx.fill();
+            warpCtx.restore();
+            if (g.dist > 0.9){ g.dist = 0.1; g.angle = Math.random()*Math.PI*2; }
+        });
+
+        // estrellas estirándose en líneas hacia afuera (sensación de velocidad)
+        warpStars.forEach(s=>{
+            s.radius += s.speed * speedMultiplier;
+            const x = cx + Math.cos(s.angle)*s.radius;
+            const y = cy + Math.sin(s.angle)*s.radius;
+            const x2 = cx + Math.cos(s.angle)*(s.radius - s.length*speedMultiplier);
+            const y2 = cy + Math.sin(s.angle)*(s.radius - s.length*speedMultiplier);
+
+            warpCtx.save();
+            warpCtx.globalCompositeOperation = 'lighter';
+            const grad = warpCtx.createLinearGradient(x,y,x2,y2);
+            grad.addColorStop(0, `hsla(${s.hue},100%,85%,0.95)`);
+            grad.addColorStop(1, 'transparent');
+            warpCtx.strokeStyle = grad;
+            warpCtx.lineWidth = isMobile ? 1.6 : 2;
+            warpCtx.beginPath();
+            warpCtx.moveTo(x,y);
+            warpCtx.lineTo(x2,y2);
+            warpCtx.stroke();
+            warpCtx.restore();
+
+            if (s.radius > maxDim){
+                s.radius = Math.random()*30+4;
+                s.angle = Math.random()*Math.PI*2;
+            }
+        });
+
+        // flash final de luz hacia el universo
+        if (t > duration - 380){
+            const flashAlpha = Math.min(1, (t-(duration-380))/380);
+            warpCtx.save();
+            warpCtx.globalCompositeOperation = 'lighter';
+            const fg = warpCtx.createRadialGradient(cx,cy,0,cx,cy,maxDim*0.7);
+            fg.addColorStop(0, `rgba(255,245,235,${flashAlpha*0.9})`);
+            fg.addColorStop(1, 'transparent');
+            warpCtx.fillStyle = fg;
+            warpCtx.fillRect(0,0,width,height);
+            warpCtx.restore();
+        }
+
+        if (t < duration){
+            requestAnimationFrame(frame);
+        } else {
+            warpScreen.classList.remove('active');
+            warpLabel.classList.remove('show');
+            callback();
+        }
+    }
+    requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   PALETA CÁLIDA (dorado -> rosa -> lila, sin verdes/cian)
+   ============================================================ */
+let huePhase = 0;
+function warmHue(offset = 0) {
+    const t = (Math.sin(huePhase * 0.6 + offset) + 1) / 2;
+    return 18 + t * 95;
+}
+
+/* ============================================================
+   INTERACCIÓN: arrastre / rotación de cámara
+   Funciona desde CUALQUIER punto de la pantalla (canvas, UI
+   container y frases incluidas) y usa preventDefault en touch
+   para que el navegador no haga scroll/rebote en móviles.
+   También se agrega inercia suave al soltar.
+   ============================================================ */
+let isDragging = false, previousX = 0, previousY = 0;
+let viewAngleX = 0, viewAngleY = 0.36;
+let targetRotationX = 0, targetRotationY = 0.36;
+let autoRotate = true;
+let dragVelocityX = 0;
+let lastMoveTime = 0;
+let dragMoved = false;
+const DRAG_THRESHOLD = 6; // px antes de considerar que es un "arrastre" y no un "tap"
+
+function startDrag(x, y) {
+    isDragging = true;
+    autoRotate = false;
+    previousX = x; previousY = y;
+    dragVelocityX = 0;
+    dragMoved = false;
+    lastMoveTime = performance.now();
+}
+function moveDrag(x, y) {
+    if (!isDragging) return;
+    const dx = x - previousX, dy = y - previousY;
+    if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) dragMoved = true;
+
+    const now = performance.now();
+    const dt = Math.max(now - lastMoveTime, 1);
+    targetRotationX += dx * 0.0065;
+    targetRotationY += dy * 0.004;
+    targetRotationY = Math.max(0.08, Math.min(0.78, targetRotationY));
+
+    dragVelocityX = (dx * 0.0065) / (dt / 16.6); // velocidad normalizada a ~60fps
+    lastMoveTime = now;
+    previousX = x; previousY = y;
+}
+function endDrag() {
+    isDragging = false;
+    // inercia: el giro continúa suavemente y se desacelera
+    if (Math.abs(dragVelocityX) > 0.0002) {
+        inertiaVelocity = dragVelocityX;
+    }
+}
+
+let inertiaVelocity = 0;
+
+// El área de arrastre es TODA la pantalla (document), no solo el canvas,
+// para que se pueda mover la galaxia tocando o haciendo clic en cualquier
+// parte — incluso sobre las frases — sin que el navegador haga scroll.
+document.addEventListener('mousedown', (e) => { startDrag(e.clientX, e.clientY); });
+window.addEventListener('mousemove', (e) => { if (isDragging) moveDrag(e.clientX, e.clientY); });
+window.addEventListener('mouseup', endDrag);
+
+document.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+        startDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }
+}, {passive:true});
+
+document.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1) {
+        // previene scroll/rebote del navegador en moviles mientras se gira la galaxia
+        e.preventDefault();
+        moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }
+}, {passive:false});
+
+document.addEventListener('touchend', endDrag, {passive:true});
+document.addEventListener('touchcancel', endDrag, {passive:true});
+
+// Cerrar el mensaje emergente solo con un tap simple (no arrastre) sobre
+// el fondo vacío — evita que arrastrar cierre accidentalmente el popup.
+document.addEventListener('click', (e) => {
+    if (dragMoved) return;
+    if (e.target === document.body || e.target === canvas || e.target === uiContainer) {
+        popMessage.classList.remove('active');
+    }
+});
+
+/* ============================================================
+   ESTRELLAS DE FONDO FIJAS (profundidad / parallax)
+   ============================================================ */
+const bgStars = [];
+const bgStarCount = isMobile ? 130 : 260;
+for (let i = 0; i < bgStarCount; i++) {
+    bgStars.push({
+        x: Math.random(), y: Math.random(),
+        size: Math.random() * 1.3 + 0.2,
+        twinkleSpeed: Math.random() * 0.02 + 0.005,
+        twinklePhase: Math.random() * Math.PI * 2,
+        depth: Math.random() * 0.6 + 0.2
+    });
+}
+
+/* ============================================================
+   COMETAS OCASIONALES
+   ============================================================ */
+let comets = [];
+function spawnComet() {
+    const fromLeft = Math.random() > 0.5;
+    comets.push({
+        x: fromLeft ? -50 : width + 50,
+        y: Math.random() * height * 0.5,
+        vx: (fromLeft ? 1 : -1) * (4 + Math.random() * 3),
+        vy: 1.5 + Math.random() * 1.5,
+        life: 0,
+        maxLife: 90,
+        hue: 30 + Math.random() * 30
+    });
+}
+let cometTimer = 0;
+
+/* ============================================================
+   PARTÍCULAS DE GALAXIA (con halo de nebulosa de fondo)
+   ============================================================ */
+const particleCount = isMobile ? 1100 : 2300;
+const particles = [];
+const arms = 3;
+
+for (let i = 0; i < particleCount; i++) {
+    const distance = Math.random() * (Math.min(width, height) * 0.5);
+    const armAngle = (i % arms) * ((2 * Math.PI) / arms);
+    const spiralFactor = distance * 0.012;
+    const angle = armAngle + spiralFactor + (Math.random() * 0.5 - 0.25);
+
+    particles.push({
+        distance, angle,
+        speed: 0.0028 + (0.0055 / (distance * 0.03 + 1)),
+        size: Math.random() * 1.6 + 0.4,
+        warmth: Math.random(),
+        brightness: Math.random() * 0.4 + 0.55,
+        twinkle: Math.random() * Math.PI * 2
+    });
+}
+
+// nube difusa adicional para dar volumen a los brazos espirales
+const nebulaPuffCount = isMobile ? 22 : 40;
+const nebulaPuffs = [];
+for (let i=0;i<nebulaPuffCount;i++){
+    const distance = Math.random() * (Math.min(width,height)*0.46) + 30;
+    const armAngle = (i % arms) * ((2*Math.PI)/arms);
+    nebulaPuffs.push({
+        distance, angle: armAngle + distance*0.012 + (Math.random()*0.4-0.2),
+        speed: 0.0024 + (0.004 / (distance*0.03+1)),
+        radius: Math.random()*70+50,
+        hue: 20 + Math.random()*90,
+        alpha: Math.random()*0.05+0.035
+    });
+}
+
+/* ============================================================
+   FRASES — DISPERSAS COMO ESTRELLAS POR TODA LA PANTALLA
+   En vez de limitarlas a un anillo medio (que dejaba vacíos los
+   bordes), cada frase recibe una posición dentro de TODO el
+   campo visible: radio variable hasta cubrir esquinas y bordes
+   de pantalla, ángulo distribuido por ángulo dorado + variación
+   aleatoria, y una leve oscilación vertical individual para que
+   parezca polvo de estrellas romántico real, repartido por todo
+   el universo visible (no agrupado en un anillo central).
+   ============================================================ */
+const frases = [
+    // --- LOTE 1: ÓRBITAS DE AMOR ---
+    { texto: "Mary, eres mi paz", detalle: "En medio de cualquier tormenta, tu sonrisa es mi calma absoluta. Contigo, hasta el caos se vuelve quieto." },
+    { texto: "Mi universo entero", detalle: "No necesito explorar el espacio exterior, porque mi mundo completo ya vive en ti." },
+    { texto: "Eres mi sol y mi centro", detalle: "Toda mi vida gira con alegría alrededor de la luz que me regalas cada día." },
+    { texto: "Te elijo a ti, siempre", detalle: "Entre millones de estrellas en el infinito, mi corazón te encuentra a ti, una y otra vez." },
+    { texto: "Mi estrella favorita", detalle: "Eres el brillo más hermoso que tengo en mi cielo, y nada ni nadie te opaca." },
+    { texto: "Contigo el tiempo vuela", detalle: "Cada minuto a tu lado se queda guardado para siempre, como una estrella que nunca se apaga." },
+    { texto: "Mi gravedad eres tú", detalle: "No importa a dónde vaya, tu amor siempre me mantiene con los pies en la tierra." },
+    { texto: "Un amor de otra galaxia", detalle: "Lo que siento por ti no cabe en este planeta; es demasiado inmenso para ser real." },
+    { texto: "Mi lugar seguro", detalle: "Tus abrazos son el único refugio donde el resto del mundo deja de importar." },
+    { texto: "Destello en mi oscuridad", detalle: "Cuando todo se apaga, tu luz interior es lo único que me guía de vuelta." },
+
+    // --- LOTE 2: CONSTELACIONES COMPARTIDAS ---
+    { texto: "Tú me haces brillar", detalle: "A tu lado, siento que saco la mejor versión de mí, como una estrella nueva." },
+    { texto: "Eternamente tuyo", detalle: "Mi corazón dejó de pertenecerle al viento el día en que cruzamos miradas." },
+    { texto: "Mi norte perfecto", detalle: "Contigo no existen caminos perdidos; cada paso a tu lado tiene sentido." },
+    { texto: "Eres mi deseo cumplido", detalle: "Le pedí tanto una señal al cielo que terminaste llegando tú a mi vida." },
+    { texto: "Dos almas, una órbita", detalle: "Nacimos para girar en el mismo espacio y sincronizar nuestros latidos." },
+    { texto: "Mi mayor tesoro", detalle: "Ni acumulando todo el oro del mundo se podría comparar a lo que vale tu sonrisa." },
+    { texto: "Amor sin límites", detalle: "Este sentimiento no conoce de fronteras, distancias ni finales; es infinito." },
+    { texto: "Tu risa es mi música", detalle: "Es el sonido más hermoso de mi galaxia, capaz de alegrar mi día más gris." },
+    { texto: "Mi paz en la tormenta", detalle: "Cuando el mundo se vuelve ruidoso, sentarme a tu lado lo calma todo." },
+    { texto: "Me encantas completa", detalle: "Desde tus virtudes hasta tus pequeños detalles; todo en ti es perfecto para mí." },
+
+    // --- LOTE 3: POLVO DE ESTRELLAS ---
+    { texto: "Mi cable a tierra", detalle: "Eres la cordura dentro de mi locura, mi balance y mi tranquilidad diaria." },
+    { texto: "Hecho para ti", detalle: "Siento que cada parte de mi historia cobró sentido en el momento en que te conocí." },
+    { texto: "Eres mi musa", detalle: "Inspiras mis mejores pensamientos, mis sonrisas tontas y mis ganas de mejorar." },
+    { texto: "Mi vida entera", detalle: "Un segundo sin ti se siente vacío; una vida contigo se siente eterna." },
+    { texto: "Brillas más que el sol", detalle: "Tu energía y bondad iluminan a todos los que tienen la suerte de conocerte." },
+    { texto: "Latidos compartidos", detalle: "Cuando estás cerca, mi corazón late al ritmo de una bonita canción." },
+    { texto: "Mi suerte bonita", detalle: "Haber coincidido contigo en esta vida es el premio más grande que he ganado." },
+    { texto: "Contigo lo tengo todo", detalle: "No me hace falta nada más si tengo tu mano junto a la mía para avanzar." },
+    { texto: "Amor verdadero", detalle: "Sin disfraces ni mentiras; esto que siento es lo más real que he vivido." },
+    { texto: "Mi pedacito de cielo", detalle: "Trajiste la magia de las estrellas directamente a mi rutina diaria." },
+
+    // --- LOTE 4: INFINITO Y MÁS ALLÁ ---
+    { texto: "Tu mirada me atrapa", detalle: "Me pierdo en tus ojos como si mirara el fondo de un hermoso océano galáctico." },
+    { texto: "Siempre en mi mente", detalle: "No importa qué esté haciendo, siempre hay un pensamiento que me lleva a ti." },
+    { texto: "Mi hogar eres tú", detalle: "Casa no es un lugar físico, es donde estés tú dándome tu amor." },
+    { texto: "Compañera de viaje", detalle: "Quiero recorrer cada rincón de este mundo tomándote de la mano." },
+    { texto: "Luz de mis ojos", detalle: "La belleza del mundo se multiplica cuando la miro a través de ti." },
+    { texto: "Eres arte puro", detalle: "Cada detalle tuyo parece dibujado por el creador más inspirado del universo." },
+    { texto: "Mi motivación diaria", detalle: "Tus palabras me dan la fuerza para enfrentar cualquier obstáculo que venga." },
+    { texto: "Dueña de mis suspiros", detalle: "Cada vez que te pienso, un suspiro de felicidad se me escapa sin querer." },
+    { texto: "Un pacto eterno", detalle: "Te prometo cuidar, valorar y proteger este lazo que nos une hoy y siempre." },
+    { texto: "Mi dulce refugio", detalle: "Alivias mis cansancios con solo mirarme y decirme que todo estará bien." },
+
+    // --- LOTE 5: DESTELLOS NEÓN ---
+    { texto: "Tú y yo contra el mundo", detalle: "No importa qué tan difícil se ponga afuera, si estamos unidos somos invencibles." },
+    { texto: "Mi mejor casualidad", detalle: "Llegaste sin avisar y te convertiste en lo más importante de mi realidad." },
+    { texto: "Amor que cura", detalle: "Tus abrazos tienen el superpoder de sanar cualquier mal día en segundos." },
+    { texto: "Eres mi calma", detalle: "Tu sola presencia transmite una serenidad que no encuentro en ningún otro lugar." },
+    { texto: "Mi gran orgullo", detalle: "Presumo tener a la persona más increíble, inteligente y maravillosa a mi lado." },
+    { texto: "Estrella guía", detalle: "Cuando no sé qué camino tomar, recordar tu amor me devuelve el rumbo." },
+    { texto: "Me haces sonreír", detalle: "Tienes la magia de hacerme feliz incluso cuando pretendo estar serio." },
+    { texto: "Contigo soy feliz", detalle: "La felicidad dejó de ser una meta y se convirtió en una constante a tu lado." },
+    { texto: "Amor sin medidas", detalle: "Intentar contar cuánto te amo sería como intentar contar las arenas del mar." },
+    { texto: "Mi cómplice favorita", detalle: "Nadie me entiende ni se divierte conmigo de la forma en que tú lo haces." },
+
+    // --- LOTE 6: COSMOS DE PASIÓN ---
+    { texto: "Por un millón de años", detalle: "Si pudiera elegir, viviría esta misma historia contigo en mil vidas más." },
+    { texto: "Eres inolvidable", detalle: "Te has clavado tan profundo en mi mente que ya eres parte de mi ser." },
+    { texto: "Mi balance ideal", detalle: "Pones orden a mis tormentas y alegría a mis momentos de tranquilidad." },
+    { texto: "Amor puro y libre", detalle: "Te amo tal como eres, celebrando cada detalle de tu hermosa personalidad." },
+    { texto: "Mi amanecer favorito", detalle: "Saber que despierto un día más teniendo tu amor es el mejor regalo." },
+    { texto: "Tus manos en las mías", detalle: "El encaje perfecto no existe en la física, pero sí cuando nos tomamos de la mano." },
+    { texto: "Luz incombustible", detalle: "El fuego de este amor no se apaga; crece más fuerte con cada conversación." },
+    { texto: "Mi mayor acierto", detalle: "Arriesgarme a quererte ha sido la decisión más hermosa de toda mi vida." },
+    { texto: "Estrella parpadeante", detalle: "Incluso de lejos, tu brillo me alcanza y me llena de calidez el pecho." },
+    { texto: "Me pierdo en ti", detalle: "Estar contigo es como entrar en una dimensión donde solo existimos nosotros." },
+
+    // --- LOTE 7: NEBULOSAS SUTILES ---
+    { texto: "Mi poesía favorita", detalle: "No hacen falta rimas ni versos caros, bastan tus gestos para ser perfecta." },
+    { texto: "Un amor que crece", detalle: "Ayer te quería mucho, pero hoy te quiero mil veces más de lo que imaginas." },
+    { texto: "Mi sol de medianoche", detalle: "Iluminas mis pensamientos incluso en las noches más largas y frías." },
+    { texto: "Eres irremplazable", detalle: "Podrán existir millones de personas, pero ninguna tendrá jamás tu magia." },
+    { texto: "Latidos al unísono", detalle: "Nuestros corazones hablan un idioma secreto que solo nosotros entendemos." },
+    { texto: "Mi dulce adicción", detalle: "Tu compañía se ha vuelto mi parte favorita de las veinticuatro horas del día." },
+    { texto: "Contigo el invierno es cálido", detalle: "No importa el frío de afuera si tengo el calor de tu amor protegiéndome." },
+    { texto: "Mi gran fortuna", detalle: "No necesito ganarme la lotería si ya tengo la riqueza de tus sentimientos." },
+    { texto: "Amor de verdad", detalle: "Crecemos juntos, aprendemos juntos y nos apoyamos en cada caída." },
+    { texto: "Mi sueño despierto", detalle: "A veces te miro y no puedo creer la suerte que tengo de que seas real." },
+
+    // --- LOTE 8: CONSTELACIONES DEL ALMA ---
+    { texto: "Eres mi inspiración", detalle: "Me das ganas de construir un futuro hermoso donde tú seas la protagonista." },
+    { texto: "Mi ancla segura", detalle: "Cuando todo se vuelve inestable, sé que puedo sostenerme con fuerza de ti." },
+    { texto: "Tu voz me relaja", detalle: "Escucharte hablar es el mejor remedio para calmar la prisa del día a día." },
+    { texto: "Amor infinito", detalle: "Nuestra historia no tiene fecha de vencimiento; está escrita con tinta estelar." },
+    { texto: "Mi hermosa realidad", detalle: "Dejaste atrás todos mis miedos del pasado y sembraste pura felicidad." },
+    { texto: "Contigo hasta el fin", detalle: "No le temo al futuro si sé que lo voy a descubrir al lado tuyo." },
+    { texto: "Eres mi cable a tierra", detalle: "Traes equilibrio a mis días y transformas lo ordinario en algo mágico." },
+    { texto: "Estrella inalcanzable", detalle: "Pensé que eras demasiado para mí, pero bajaste del cielo para quererme." },
+    { texto: "Mi eterna alegría", detalle: "Tu felicidad es la mía; ver una sonrisa en tu rostro es mi mayor logro." },
+    { texto: "Unidos por el destino", detalle: "El universo movió sus hilos de forma perfecta para cruzar nuestros caminos." },
+
+    // --- LOTE 9: GRAVEDAD CERO ---
+    { texto: "Me complementas", detalle: "Eres esa pieza que encaja a la perfección con cada rincón de mi alma." },
+    { texto: "Amor sin barreras", detalle: "Superaremos cualquier distancia o reto porque nuestro lazo es de acero." },
+    { texto: "Mi dulce compañía", detalle: "El silencio a tu lado no es incómodo; es un espacio lleno de complicidad." },
+    { texto: "Eres mi faro", detalle: "En medio del mar de la vida, tu amor es la luz que me avisa dónde está el hogar." },
+    { texto: "Te amo con el alma", detalle: "Un sentimiento que va más allá del cuerpo, arraigado en lo profundo de mí." },
+    { texto: "Mi mayor bendición", detalle: "Agradezco cada día por tener la dicha de compartir mis momentos contigo." },
+    { texto: "Tu amor me eleva", detalle: "Estar a tu lado se siente como flotar en gravedad cero, libres de todo peso." },
+    { texto: "Mi luz constante", detalle: "Aunque el cielo se nuble por completo, sé que tu brillo nunca se apagará." },
+    { texto: "Eres mi mundo", detalle: "Giro a tu alrededor porque eres el centro de todo lo bonito que planeo." },
+    { texto: "Contigo hay magia", detalle: "Transformas un día aburrido en una aventura que vale la pena recordar." },
+
+    // --- LOTE 10: EL DESTINO FINAL ---
+    { texto: "Amor incondicional", detalle: "Te quiero en tus días buenos, en tus días malos y en cada transformación." },
+    { texto: "Mi sonrisa favorita", detalle: "Esa que se te escapa cuando me miras de reojo es la que más amo en el mundo." },
+    { texto: "Eres mi todo, Mary", detalle: "No hay palabra en el diccionario que logre resumir el impacto de tu amor en mí." },
+    { texto: "Estrellas en tus ojos", detalle: "Cada vez que me miras fijamente siento que el universo entero brilla para mí." },
+    { texto: "Mi promesa contigo", detalle: "Estar a tu lado apoyándote en tus metas y celebrando cada uno de tus triunfos." },
+    { texto: "Luz de mi universo", detalle: "Me das la calidez que necesito para vencer cualquier sombra del camino." },
+    { texto: "Mi latido favorito", detalle: "Aquel que se acelera cuando escucho tus pasos acercándose a mí." },
+    { texto: "Siempre serás tú", detalle: "Al final del día, después de todo el ruido, tú eres mi única elección." },
+    { texto: "Amor sin fecha de fin", detalle: "Un lazo indestructible que desafía al tiempo y se fortalece cada segundo." },
+    { texto: "Tú, mi destino", detalle: "Todo lo que viví antes valió la pena solo porque me terminó guiando hacia ti." },
+    { texto: "Mi hermosa estrella", detalle: "Iluminas mi noche más oscura y guías mi camino hacia un mañana feliz." },
+    { texto: "Eternamente Mary", detalle: "Grabada en cada rincón de mi mente, de mi corazón y de mi propio universo." }
+];
+
+const phraseElements = [];
+// Campo expandido para cubrir TODA la pantalla, incluyendo esquinas:
+// usamos la diagonal de la pantalla como referencia de radio máximo,
+// con un margen extra para que las frases salgan y entren por los bordes
+// de forma natural mientras la galaxia gira.
+const screenDiagonal = Math.sqrt(width*width + height*height);
+const maxFieldRadius = screenDiagonal * 0.62;
+const minFieldRadius = (isMobile ? 26 : 40);
+
+frases.forEach((f, index) => {
+    const el = document.createElement('div');
+    el.className = 'orbit-phrase';
+    el.innerText = f.texto;
+    uiContainer.appendChild(el);
+
+    // --- Distribución esparcida tipo "polvo de estrellas" por TODA la pantalla ---
+    // Combinamos una espiral suave (para que se sienta una galaxia, no algo random)
+    // con jitter individual en radio, ángulo y velocidad vertical, para que
+    // ninguna frase quede exactamente en el mismo anillo que otra, y para que
+    // el campo cubra desde el centro hasta los bordes/esquinas de la pantalla.
+    const n = frases.length;
+    const t = index / n;
+    const golden = 2.399963229728653; // ángulo dorado: distribuye puntos sin patrones obvios
+    const baseAngle = index * golden;
+    // sqrt(t) reparte más densidad hacia afuera, evitando amontonamiento en el centro
+    const radius = minFieldRadius + Math.sqrt(t) * (maxFieldRadius - minFieldRadius) + (Math.random()*40 - 20);
+    const speed = (0.0024 + Math.random()*0.0016) * (index % 2 === 0 ? 1 : -1) * 0.85;
+    const tilt = 0.3 + Math.random()*0.22 * (index % 2 === 0 ? 1 : -1);
+    const bob = Math.random()*Math.PI*2;          // fase de "flotación" vertical individual
+    const bobSpeed = 0.35 + Math.random()*0.45;
+    const bobAmount = 8 + Math.random()*14;
+    // factor de elipse individual por frase para que algunas orbiten "mas planas"
+    // y otras "mas abiertas", dando sensacion de profundidad real en todo el campo
+    const ellipseFactor = 0.55 + Math.random()*0.5;
+
+    phraseElements.push({
+        element: el, radius, speed, angle: baseAngle, tilt,
+        bob, bobSpeed, bobAmount, ellipseFactor,
+        detalle: f.detalle, isHovered: false
+    });
+
+    el.addEventListener('mouseenter', () => phraseElements[index].isHovered = true);
+    el.addEventListener('mouseleave', () => phraseElements[index].isHovered = false);
+    el.addEventListener('touchstart', (e) => { phraseElements[index].isHovered = true; }, {passive:true});
+
+    function openMessage(e){
+        // si el usuario estaba arrastrando para girar la galaxia, no abrir el mensaje
+        if (dragMoved) return;
+        popText.innerText = f.detalle;
+        popMessage.classList.add('active');
+        const h = (25 + index * 7) % 360;
+        popMessage.style.borderColor = `hsl(${h}, 90%, 70%)`;
+        popTitle.style.color = `hsl(${h}, 90%, 75%)`;
+        popMessage.querySelector('.heart-divider').style.color = `hsl(${h}, 90%, 70%)`;
+        popMessage.style.boxShadow = `0 20px 60px rgba(0,0,0,0.7), 0 0 40px hsla(${h}, 90%, 60%, 0.35)`;
+        e.stopPropagation();
+    }
+    el.addEventListener('click', openMessage);
+});
+
+/* ============================================================
+   RELOJ DE AMOR
+   ============================================================ */
+let startTime = null;
+function updateClock() {
+    if (!startTime) { startTime = Date.now(); }
+    const elapsed = Date.now() - startTime;
+    const s = Math.floor(elapsed / 1000) % 60;
+    const m = Math.floor(elapsed / 60000) % 60;
+    const h = Math.floor(elapsed / 3600000);
+    clockValue.textContent = `${h.toString().padStart(2,'0')}h ${m.toString().padStart(2,'0')}m ${s.toString().padStart(2,'0')}s — y contando para siempre`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ============================================================
+   CORAZÓN DE NEBULOSA (signature element)
+   ============================================================ */
+function drawNebulaHeart(cx, cy, scale, time, baseH) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    const density = isMobile ? 380 : 520;
+    const pulse = 1 + Math.sin(time * 2.6) * 0.045;
+    const finalScale = scale * pulse;
+
+    for (let i = 0; i < density; i++) {
+        const angle = (i / density) * Math.PI * 2;
+        const xBase = 16 * Math.pow(Math.sin(angle), 3);
+        const yBase = 13 * Math.cos(angle) - 5 * Math.cos(2*angle) - 2 * Math.cos(3*angle) - Math.cos(4*angle);
+
+        const jitter = (Math.random() - 0.5) * 15;
+        const offsetX = (Math.random() - 0.5) * 7;
+        const offsetY = (Math.random() - 0.5) * 7;
+
+        const px = cx + (xBase * finalScale) + jitter + offsetX;
+        const py = cy - (yBase * finalScale) + jitter + offsetY;
+
+        const starSize = Math.random() * 1.7 + 0.3;
+        const opacity = Math.random() * 0.55 + 0.25;
+        const localHue = (baseH + (Math.random() * 40 - 20) + 360) % 360;
+        const warmHueClamped = localHue > 60 && localHue < 300 ? (localHue < 180 ? 30 : 330) : localHue;
+
+        ctx.fillStyle = `hsla(${warmHueClamped}, 95%, 78%, ${opacity})`;
+
+        if (i % 9 === 0) {
+            ctx.shadowBlur = Math.random() * 12 + 6;
+            ctx.shadowColor = `hsl(${warmHueClamped}, 95%, 65%)`;
+        } else {
+            ctx.shadowBlur = 0;
+        }
+
+        ctx.beginPath();
+        ctx.arc(px, py, starSize, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    const coreGrad = ctx.createRadialGradient(cx, cy - 30 * scale * 0.18, 0, cx, cy - 30 * scale * 0.18, 60 * (scale/5.2));
+    coreGrad.addColorStop(0, `hsla(${baseH}, 100%, 85%, 0.35)`);
+    coreGrad.addColorStop(1, 'transparent');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 30 * scale * 0.18, 60 * (scale/5.2), 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+function drawSparkle(x, y, size, hue, alpha) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x, y);
+    ctx.fillStyle = `hsla(${hue}, 100%, 80%, ${alpha})`;
+    ctx.beginPath();
+    ctx.moveTo(0, -size);
+    ctx.quadraticCurveTo(size*0.18, -size*0.18, size, 0);
+    ctx.quadraticCurveTo(size*0.18, size*0.18, 0, size);
+    ctx.quadraticCurveTo(-size*0.18, size*0.18, -size, 0);
+    ctx.quadraticCurveTo(-size*0.18, -size*0.18, 0, -size);
+    ctx.fill();
+    ctx.restore();
+}
+
+/* ============================================================
+   LOOP PRINCIPAL DEL UNIVERSO
+   ============================================================ */
+let time = 0;
+let mainLoopStarted = false;
+function animate() {
+    if (!mainLoopStarted) return;
+    time += 0.016;
+    huePhase += 0.004;
+
+    if (autoRotate) targetRotationX += 0.0009;
+
+    // aplica inercia residual del arrastre y la desacelera con el tiempo
+    if (!isDragging && Math.abs(inertiaVelocity) > 0.00005) {
+        targetRotationX += inertiaVelocity;
+        inertiaVelocity *= 0.94;
+    } else if (!isDragging) {
+        inertiaVelocity = 0;
+    }
+
+    viewAngleX += (targetRotationX - viewAngleX) * 0.07;
+    viewAngleY += (targetRotationY - viewAngleY) * 0.07;
+
+    ctx.fillStyle = 'rgba(3, 2, 8, 0.2)';
+    ctx.fillRect(0, 0, width, height);
+
+    // halo de nebulosa de fondo (ambiente general más rico)
+    const haloGrad = ctx.createRadialGradient(width*0.5, height*0.42, 0, width*0.5, height*0.42, Math.max(width,height)*0.65);
+    const haloPulse = 0.10 + Math.sin(time*0.4)*0.03;
+    haloGrad.addColorStop(0, `rgba(180,110,255,${haloPulse})`);
+    haloGrad.addColorStop(0.5, `rgba(255,140,170,${haloPulse*0.55})`);
+    haloGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = haloGrad;
+    ctx.fillRect(0,0,width,height);
+
+    bgStars.forEach(s => {
+        const tw = 0.5 + Math.sin(time * (s.twinkleSpeed * 50) + s.twinklePhase) * 0.5;
+        const px = s.x * width + Math.sin(viewAngleX) * 10 * s.depth;
+        const py = s.y * height + (viewAngleY - 0.36) * 40 * s.depth;
+        ctx.fillStyle = `rgba(255, 250, 240, ${0.15 + tw * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(px, py, s.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    const centerX = width / 2;
+    const centerY = height / 2 + (isMobile ? 20 : 40);
+    const baseHue = warmHue(0);
+
+    // nubes difusas de los brazos espirales (volumen extra)
+    nebulaPuffs.forEach(p => {
+        p.angle += p.speed;
+        const finalAngle = p.angle + viewAngleX;
+        const x = centerX + Math.cos(finalAngle) * p.distance;
+        const y = centerY + Math.sin(finalAngle) * p.distance * viewAngleY;
+        const g = ctx.createRadialGradient(x,y,0,x,y,p.radius);
+        g.addColorStop(0, `hsla(${p.hue},90%,70%,${p.alpha})`);
+        g.addColorStop(1, 'transparent');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x,y,p.radius,0,Math.PI*2);
+        ctx.fill();
+    });
+
+    // Núcleo brillante central
+    ctx.save();
+    const corePulse = (isMobile?30:36) + Math.sin(time * 4.2) * 3;
+    const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, corePulse + 14);
+    gradient.addColorStop(0, '#fffaf2');
+    gradient.addColorStop(0.22, `hsl(${baseHue}, 100%, 75%)`);
+    gradient.addColorStop(0.6, `hsla(${(baseHue + 40) % 360}, 95%, 60%, 0.35)`);
+    gradient.addColorStop(1, 'transparent');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, corePulse + 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0a0510';
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, isMobile?11:13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Polvo de galaxia
+    particles.forEach(p => {
+        p.angle += p.speed;
+        const finalAngle = p.angle + viewAngleX;
+        const x = centerX + Math.cos(finalAngle) * p.distance;
+        const y = centerY + Math.sin(finalAngle) * p.distance * viewAngleY;
+        const hue = 25 + p.warmth * 90;
+        const tw = 0.7 + Math.sin(time * 2 + p.twinkle) * 0.3;
+        ctx.fillStyle = `hsla(${hue}, 95%, 68%, ${p.brightness * tw})`;
+        ctx.beginPath();
+        ctx.arc(x, y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Corazón de nebulosa (signature)
+    drawNebulaHeart(centerX, centerY - (isMobile?115:150), isMobile?3.4:5.3, time, (baseHue + 320) % 360);
+
+    // Cometas
+    cometTimer++;
+    if (cometTimer > 220 && Math.random() < 0.02) { spawnComet(); cometTimer = 0; }
+    comets = comets.filter(c => c.life < c.maxLife);
+    comets.forEach(c => {
+        c.x += c.vx; c.y += c.vy; c.life++;
+        const alpha = 1 - c.life / c.maxLife;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const grad = ctx.createLinearGradient(c.x, c.y, c.x - c.vx * 8, c.y - c.vy * 8);
+        grad.addColorStop(0, `hsla(${c.hue}, 100%, 85%, ${alpha})`);
+        grad.addColorStop(1, 'transparent');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(c.x - c.vx * 8, c.y - c.vy * 8);
+        ctx.stroke();
+        drawSparkle(c.x, c.y, 4, c.hue, alpha);
+        ctx.restore();
+    });
+
+    // Frases dispersas como polvo de estrellas por TODA la pantalla — cada
+    // una orbita a su propio radio/velocidad y además "flota" verticalmente
+    // con su propia fase, cubriendo desde el centro hasta los bordes y
+    // esquinas, así no se ven alineadas en anillos sino esparcidas por todo
+    // el universo visible mientras la galaxia gira con el arrastre del usuario.
+    phraseElements.forEach(item => {
+        if (!item.isHovered) item.angle += item.speed;
+        const finalAngle = item.angle + viewAngleX;
+        const wobble = Math.sin(time * item.bobSpeed + item.bob) * item.bobAmount;
+        const x = centerX + Math.cos(finalAngle) * item.radius;
+        const y = centerY + Math.sin(finalAngle) * item.radius * (viewAngleY * 0.55 + item.tilt * 0.55) * item.ellipseFactor + wobble;
+
+        const sinVal = Math.sin(finalAngle);
+        const depthFactor = 1 - (item.radius / maxFieldRadius) * 0.2; // las mas lejanas, apenas mas chicas
+        const scale = ((isMobile ? 0.5 : 0.66) + (sinVal * 0.14)) * depthFactor;
+        const opacity = (0.3 + (sinVal * 0.6 + 0.4) * 0.75) * (0.65 + depthFactor*0.35);
+
+        item.element.style.left = `${x}px`;
+        item.element.style.top = `${y}px`;
+        item.element.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        item.element.style.opacity = Math.max(0.14, Math.min(1, opacity));
+
+        const h = (25 + (item.radius - minFieldRadius) * 0.35) % 360;
+        item.element.style.color = `hsl(${h}, 95%, 88%)`;
+        item.element.style.textShadow = `0 0 10px hsl(${h}, 95%, 65%), 0 0 22px hsla(${h}, 95%, 50%, 0.6)`;
+        item.element.style.zIndex = sinVal > 0 ? "15" : "5";
+    });
+
+    requestAnimationFrame(animate);
+}
+
+/* ============================================================
+   FLUJO DE ENTRADA: boton -> warp -> universo + audio
+   ============================================================ */
+enterBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    enterBtn.disabled = true;
+
+    // Intentar reproducir audio (debe ocurrir en respuesta directa al click)
+    bgAudio.currentTime = 0;
+    bgAudio.play().catch(()=>{ /* el usuario podra activarlo con el icono de sonido */ });
+
+    entryScreen.classList.add('fading');
+    entryRunning = false;
+
+    setTimeout(() => {
+        runWarpSequence(() => {
+            mainLoopStarted = true;
+            loveClock.classList.add('show');
+            soundToggle.classList.add('show');
+            hintDrag.classList.add('show');
+            animate();
+        });
+    }, 350);
+});
+
+resize();
+</script>
+</body>
+</html>
